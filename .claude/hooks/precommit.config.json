@@ -1,0 +1,40 @@
+{
+  "$comment": "Read by .claude/hooks/pre-commit.mjs before every `git commit` Claude runs. Keep the whole run under 30 s; slow suites belong in CI.",
+  "steps": [
+    { "name": "lint", "run": "corepack pnpm lint" },
+    { "name": "types", "run": "corepack pnpm typecheck" },
+    { "name": "unit tests", "run": "corepack pnpm vitest run" }
+  ],
+  "forbiddenStagedFiles": [
+    "(^|/)\\.env(\\.(local|production|development|staging))?$",
+    "\\.(pem|key|p12|pfx)$",
+    "(^|/)id_(rsa|ed25519|ecdsa)(\\.pub)?$",
+    "\\.(sql\\.gz|dump|bak)$",
+    "(^|/)\\.claude/settings\\.local\\.json$"
+  ],
+  "maxStagedFileBytes": 5000000,
+  "secretPatterns": [
+    "-----BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY-----",
+    "sk-(ant-)?[A-Za-z0-9_-]{20,}",
+    "AKIA[0-9A-Z]{16}",
+    "ghp_[A-Za-z0-9]{36}",
+    "xox[baprs]-[A-Za-z0-9-]{10,}",
+    "(?i)(api[_-]?key|secret|password|passwd|token)\\s*[:=]\\s*['\"][A-Za-z0-9_\\-/+=]{16,}['\"]",
+    "\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b(?<!127\\.0\\.0\\.1)(?<!0\\.0\\.0\\.0)"
+  ],
+  "forbiddenPatterns": [
+    {
+      "pattern": "console\\.(log|info|debug|warn)\\(",
+      "files": "^src/.*\\.ts$",
+      "message": "stdout belongs to the MCP protocol in stdio mode. Use console.error for diagnostics."
+    },
+    {
+      "pattern": "[\\u2013\\u2014]",
+      "files": "\\.(ts|js|mjs|json|md|yml|yaml)$",
+      "message": "Em or en dash (CLAUDE.md hard rule 5). Use a comma, colon or 'to'."
+    }
+  ],
+  "requireStatusEntry": true,
+  "statusFile": "docs/STATUS.md",
+  "statusExemptPaths": "^(docs/|\\.claude/|\\.github/|README|CHANGELOG|LICENSE|\\.gitignore|\\.prettierrc|\\.prettierignore|\\.editorconfig|\\.nvmrc|\\.dockerignore)"
+}

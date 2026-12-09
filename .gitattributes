@@ -1,0 +1,4 @@
+# Keep LF in the repo and in checkouts, so Prettier and the Docker build see the same bytes on Windows and Linux.
+* text=auto eol=lf
+*.png binary
+*.jpg binary

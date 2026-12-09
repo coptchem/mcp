@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(corepack pnpm install*)",
+      "Bash(corepack pnpm lint*)",
+      "Bash(corepack pnpm typecheck*)",
+      "Bash(corepack pnpm test*)",
+      "Bash(corepack pnpm vitest*)",
+      "Bash(corepack pnpm build*)",
+      "Bash(corepack pnpm check*)",
+      "Bash(corepack pnpm format*)",
+      "Bash(corepack pnpm prettier*)",
+      "Bash(corepack pnpm eslint*)",
+      "Bash(corepack pnpm view*)",
+      "Bash(node scripts/check-dashes.mjs*)",
+      "Bash(node dist/index.js*)",
+      "Bash(node .claude/hooks/*)",
+      "Bash(echo * | node .claude/hooks/*)",
+      "Bash(ssh hkopec *)",
+      "Bash(ssh -F * hkopec *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-commit.mjs\"",
+            "timeout": 300,
+            "statusMessage": "pre-commit checks (.claude/hooks/precommit.config.json)"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/status-reminder.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

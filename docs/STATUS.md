@@ -36,8 +36,10 @@ real APIs with `.env`. Production target: Docker + Caddy on the Hetzner box, `mc
 - Verified: `pnpm lint`, `pnpm typecheck`, `pnpm test` (39 tests), `pnpm build` all green.
 - Assumptions made without asking: MIT license; Flatter query parameter names; Mapy.cz response
   shape; minimum 5 samples in fixture mode. All listed in `docs/BACKLOG.md`.
-- Nothing committed yet. Next: first commit, then the service-key change in `flatter-v2`, then
-  deploy (Docker, Caddy, connector), then `nearby_listings`.
+- First commit pushed to `coptchem/mcp` (code, docs, top-level config). Repo dotfiles (`.gitignore`,
+  `.github/`, `.claude/`, `.mcp.json`, `.env.example`, editor and formatter config) follow in a
+  separate chore commit. Next: the service-key change in `flatter-v2`, then deploy (Docker, Caddy,
+  connector), then `nearby_listings`.
 
 ### 2026-12-09 (brief)
 
