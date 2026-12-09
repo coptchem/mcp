@@ -1,0 +1,36 @@
+[
+  {
+    "queries": ["korunní 1200/12, praha 2", "korunni 1200/12, praha 2", "korunní 12, praha"],
+    "lat": 50.07552,
+    "lon": 14.44141,
+    "label": "Korunní 1200/12, Praha 2, Vinohrady",
+    "admin": {
+      "pragueDistrict": "Praha 2",
+      "municipality": "Praha",
+      "district": "Hlavní město Praha",
+      "region": "Hlavní město Praha"
+    }
+  },
+  {
+    "queries": ["náměstí svobody 1, brno", "namesti svobody 1, brno", "brno, náměstí svobody"],
+    "lat": 49.19507,
+    "lon": 16.60835,
+    "label": "náměstí Svobody 1, Brno, Brno-město",
+    "admin": {
+      "municipality": "Brno",
+      "district": "Brno-město",
+      "region": "Jihomoravský kraj"
+    }
+  },
+  {
+    "queries": ["hlavní 1, horní lhota"],
+    "lat": 49.84002,
+    "lon": 18.10501,
+    "label": "Hlavní 1, Horní Lhota",
+    "admin": {
+      "municipality": "Horní Lhota",
+      "district": "Ostrava-město",
+      "region": "Moravskoslezský kraj"
+    }
+  }
+]

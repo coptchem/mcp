@@ -1,0 +1,90 @@
+[
+  {
+    "transaction": "prodej",
+    "category": "byt",
+    "disposition": "2",
+    "level": "praha_cast",
+    "levelName": "Praha 2",
+    "samples": 143,
+    "lowM2": 118000,
+    "medianM2": 134000,
+    "highM2": 152000
+  },
+  {
+    "transaction": "prodej",
+    "category": "byt",
+    "disposition": null,
+    "level": "praha_cast",
+    "levelName": "Praha 2",
+    "samples": 412,
+    "lowM2": 112000,
+    "medianM2": 131000,
+    "highM2": 158000
+  },
+  {
+    "transaction": "prodej",
+    "category": "byt",
+    "disposition": null,
+    "level": "obec",
+    "levelName": "Praha",
+    "samples": 6120,
+    "lowM2": 98000,
+    "medianM2": 121000,
+    "highM2": 149000
+  },
+  {
+    "transaction": "pronajem",
+    "category": "byt",
+    "disposition": "2",
+    "level": "praha_cast",
+    "levelName": "Praha 2",
+    "samples": 88,
+    "lowM2": 420,
+    "medianM2": 480,
+    "highM2": 560
+  },
+  {
+    "transaction": "prodej",
+    "category": "byt",
+    "disposition": "3",
+    "level": "obec",
+    "levelName": "Brno",
+    "samples": 231,
+    "lowM2": 92000,
+    "medianM2": 104000,
+    "highM2": 118000
+  },
+  {
+    "transaction": "prodej",
+    "category": "byt",
+    "disposition": "2",
+    "level": "obec",
+    "levelName": "Brno",
+    "samples": 3,
+    "lowM2": 1,
+    "medianM2": 1,
+    "highM2": 1
+  },
+  {
+    "transaction": "prodej",
+    "category": "byt",
+    "disposition": null,
+    "level": "okres",
+    "levelName": "Brno-město",
+    "samples": 1850,
+    "lowM2": 85000,
+    "medianM2": 99000,
+    "highM2": 115000
+  },
+  {
+    "transaction": "prodej",
+    "category": "dum",
+    "disposition": null,
+    "level": "kraj",
+    "levelName": "Jihomoravský kraj",
+    "samples": 980,
+    "lowM2": 38000,
+    "medianM2": 52000,
+    "highM2": 69000
+  }
+]

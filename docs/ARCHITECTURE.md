@@ -1,0 +1,84 @@
+# Architecture: Flatter Price Estimate MCP server
+
+Current state of the system. Changes in the same commit as the code that changes it (Living
+Documentation Rule). Decisions and the data model behind it are in `docs/brief.md`.
+
+## Overview
+
+Claude (claude.ai on the phone, or Claude Code locally) calls an MCP tool. The server resolves the
+location (Google Maps link or address) to administrative names, asks Flatter for the best price cell,
+multiplies the CZK per m2 band by the area and returns text plus structured content. Nothing is
+written anywhere.
+
+```
+Claude ──MCP (stdio | Streamable HTTP + bearer)──> src/server.ts
+                                                     │
+            src/tools/estimate-price.ts ─────────────┤
+              ├─ src/geo/resolve-location.ts  ── Mapy.cz REST (geocode, rgeocode)
+              │    └─ src/geo/maps-link.ts     ── parses Google Maps links, follows only short links
+              ├─ src/flatter/client.ts         ── Flatter API GET /catalog/price-context (service key)
+              └─ src/domain/*                  ── disposition mapping, band arithmetic, cs / en text
+```
+
+Every external dependency sits behind an interface (`FlatterClient`, `Geocoder`) with a fixture
+implementation, so tests and offline development never touch the network.
+
+## Components
+
+| Component        | Where                                | Responsibility                                                                                                       | Runs as                       |
+| ---------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Entry point      | `src/index.ts`                       | Reads env via `src/config.ts`, picks real or fixture clients, picks transport                                        | `node dist/index.js [--http]` |
+| MCP server       | `src/server.ts`                      | Registers tools with zod input and output schemas and read-only annotations                                          | library                       |
+| estimate_price   | `src/tools/estimate-price.ts`        | Validates input, resolves location, fetches cell, builds band and caveats                                            | tool                          |
+| resolve_location | `src/tools/resolve-location.ts`      | Address or link to coordinates and administrative names                                                              | tool                          |
+| Domain           | `src/domain/`                        | Pure functions: `mapDisposition`, `computeEstimate`, text in cs and en                                               | library                       |
+| Flatter clients  | `src/flatter/`                       | `HttpFlatterClient` (fetch, bearer service key), `FixtureFlatterClient` (replays the cascade)                        | library                       |
+| Geo              | `src/geo/`                           | `parseGoogleMapsLink`, `expandShortMapsLink`, `MapyGeocoder`, `FixtureGeocoder`                                      | library                       |
+| Transports       | `src/transport/`                     | `runStdio`, `createHttpApp` (node:http, stateless Streamable HTTP, `/healthz`), `auth.ts` constant-time bearer check | process                       |
+| Fixtures         | `fixtures/*.json`, `src/fixtures.ts` | Recorded cells and locations for tests and fixture mode                                                              | data                          |
+
+## Data model
+
+No database. The server holds no state between requests (HTTP mode creates a fresh `McpServer` and
+transport per request). Types in `src/flatter/types.ts` mirror Flatter's `price_map_agg` cells:
+transaction, category, optional disposition, location level (`praha_cast`, `obec`, `okres`, `kraj`),
+p25 / median / p75 CZK per m2 and sample count.
+
+Estimate = area x median CZK/m2; band = area x p25 and area x p75; rounded to whole thousands CZK.
+
+## Interfaces
+
+- **MCP tools**: `estimate_price`, `resolve_location`. Both return text (Czech by default, English on
+  request) and `structuredContent` validated by the output schema. Errors (bad link, unknown address,
+  missing disposition) come back as `isError: true` with a plain explanation. "No usable cell" is not
+  an error: text says so, `cell` and `estimate` are `null`.
+- **Flatter API** (`FLATTER_API_BASE_URL`): `GET catalog/price-context` with query parameters
+  `transaction`, `category`, `disposition?`, `praha_cast?`, `obec`, `okres`, `kraj`, header
+  `Authorization: Bearer <FLATTER_SERVICE_KEY>`. Exact parameter names are still to be confirmed
+  against `flatter-v2` (brief, open question 3). On failure the tool reports an error without the URL.
+- **Mapy.cz REST API v1**: `/v1/geocode` and `/v1/rgeocode` with `apikey`. Administrative names are
+  read from `regionalStructure`; the mapping (especially Prague city parts) is unverified against a
+  real response and marked `TODO(verify)` in `src/geo/mapy-geocoder.ts`.
+- **Google Maps links**: parsed locally. Only `maps.app.goo.gl` and `goo.gl/maps/...` are requested
+  (HEAD, manual redirects, at most 3 hops, only redirects to Google Maps hosts are accepted).
+
+## Environments and deployment
+
+- Local: `corepack pnpm dev` (stdio via tsx) or `node dist/index.js` after `pnpm build`.
+  `.mcp.json` registers it for Claude Code. Without API env variables the server uses fixtures.
+- Production (planned, not yet deployed): Docker image from `Dockerfile`, Streamable HTTP on port 3000
+  inside the container, Caddy on the host terminates TLS for `mcp.kopecjan.cz` and proxies `/mcp`.
+  Env (`MCP_BEARER_TOKEN`, Flatter and Mapy variables) lives only on the server. claude.ai connects
+  as a custom connector with sign-in method "API key".
+- CI: `.github/workflows/ci.yml` runs lint (eslint, prettier, dash check), typecheck, tests and build
+  on Node 22, then builds the Docker image without pushing it.
+
+## Decisions (short ADR)
+
+| Date       | Decision                                                      | Why                                                                       | Rejected                                |
+| ---------- | ------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------- |
+| 2026-12-09 | Stateless Streamable HTTP, new server per request             | No session state needed for read-only tools, simplest to run behind Caddy | Stateful sessions, SSE legacy transport |
+| 2026-12-09 | Fixture implementations behind `FlatterClient` and `Geocoder` | Tests without network, offline dev, public repo without credentials       | Mocking fetch per test                  |
+| 2026-12-09 | Output schema with nullable `cell` and `estimate`             | "No data" must be structured too, never a guessed number                  | Throwing an error for no data           |
+| 2026-12-09 | Pure domain module (`src/domain/`) separate from tools        | Band arithmetic and disposition mapping testable without MCP              | Logic inside tool handlers              |
+| 2026-12-09 | Mapy.cz as geocoder, Nominatim fallback not yet built         | Best Czech address coverage, free key                                     | Google Geocoding (cost, key handling)   |
