@@ -17,7 +17,8 @@
       "Bash(node .claude/hooks/*)",
       "Bash(echo * | node .claude/hooks/*)",
       "Bash(ssh hkopec *)",
-      "Bash(ssh -F * hkopec *)"
+      "Bash(ssh -F * hkopec *)",
+      "Bash(git add *)"
     ]
   },
   "hooks": {

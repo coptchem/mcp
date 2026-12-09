@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 import type { FlatterClient } from "./client.js";
-import type { PriceContext, PriceContextQuery } from "./types.js";
-import { LOCATION_LEVELS, FLAT_DISPOSITIONS, LAND_DISPOSITIONS } from "./types.js";
+import type { DataDisposition, PriceContext, PriceContextQuery } from "./types.js";
+import { FLAT_DISPOSITIONS, LAND_DISPOSITIONS, LOCATION_LEVELS } from "./types.js";
 
 export interface HttpFlatterClientOptions {
   /** Base URL of the Flatter API, from FLATTER_API_BASE_URL. Never hardcoded. */
@@ -14,22 +14,50 @@ export interface HttpFlatterClientOptions {
 }
 
 /**
- * Shape of GET /api/catalog/price-context as described in docs/brief.md. The endpoint returns
- * nothing usable (null fields or 404) when no cell passes the minimum sample count.
- * TODO(flatter-v2): confirm field and query parameter names once the service-key route exists.
+ * Response of GET /api/catalog/price-context in flatter-v2
+ * (server/services/catalog/price-context.js, contract confirmed 2026-12-09).
+ * `cells` is empty when no cell passes Flatter's minimum sample count.
+ * `lowM2` / `highM2` are p25 / p75 in mode "quartile" or median +- bandPct % in mode "band".
  */
-const priceContextResponseSchema = z.object({
-  lowM2: z.number().positive(),
-  medianM2: z.number().positive(),
-  highM2: z.number().positive(),
-  samples: z.number().int().nonnegative(),
+const cellSchema = z.object({
+  disposition: z.enum([...FLAT_DISPOSITIONS, ...LAND_DISPOSITIONS]).nullable(),
   level: z.enum(LOCATION_LEVELS),
-  levelName: z.string().min(1),
-  disposition: z
-    .enum([...FLAT_DISPOSITIONS, ...LAND_DISPOSITIONS])
-    .nullable()
-    .default(null),
+  geoId: z.string().min(1),
+  samples: z.number().int().nonnegative(),
+  medianM2: z.number().positive(),
+  lowM2: z.number().positive(),
+  highM2: z.number().positive(),
+  medianKc: z.number().nullable(),
+  lowKc: z.number().nullable(),
+  highKc: z.number().nullable(),
 });
+
+export const priceContextResponseSchema = z.object({
+  mode: z.enum(["quartile", "band"]).nullable(),
+  bandPct: z.number().optional(),
+  cells: z.array(cellSchema),
+});
+
+/**
+ * Flatter keys the endpoint by filter subcategory ("2+kk"), not by the data disposition ("2").
+ * Any subcategory that maps to the same data disposition gives the same cell, so one
+ * representative per disposition is enough.
+ */
+const SUBCATEGORY_FOR_DISPOSITION: Record<DataDisposition, string> = {
+  "1": "1+kk",
+  "2": "2+kk",
+  "3": "3+kk",
+  "4": "4+kk",
+  "5+": "5+kk",
+  pokoj: "pokoj",
+  stavebni: "stavebni",
+  zahrada: "zahrada",
+  louka: "louka",
+  les: "les",
+  pole: "pole",
+  komercni: "komercni",
+  ostatni: "ostatni",
+};
 
 export class HttpFlatterClient implements FlatterClient {
   private readonly fetchImpl: typeof fetch;
@@ -42,15 +70,15 @@ export class HttpFlatterClient implements FlatterClient {
 
   async getPriceContext(query: PriceContextQuery): Promise<PriceContext | null> {
     const url = new URL("catalog/price-context", ensureTrailingSlash(this.options.baseUrl));
-    url.searchParams.set("transaction", query.transaction);
+    url.searchParams.set("type", query.transaction);
     url.searchParams.set("category", query.category);
-    if (query.disposition) url.searchParams.set("disposition", query.disposition);
-    if (query.location.pragueDistrict) {
-      url.searchParams.set("praha_cast", query.location.pragueDistrict);
+    if (query.disposition) {
+      url.searchParams.set("subcategory", SUBCATEGORY_FOR_DISPOSITION[query.disposition]);
     }
-    url.searchParams.set("obec", query.location.municipality);
-    url.searchParams.set("okres", query.location.district);
-    url.searchParams.set("kraj", query.location.region);
+    // Flatter's cascade reads the Prague city part from `district` ("Praha 2") with city "Praha".
+    url.searchParams.set("city", query.location.municipality);
+    url.searchParams.set("district", query.location.pragueDistrict ?? query.location.district);
+    url.searchParams.set("region", query.location.region);
 
     const response = await this.fetchImpl(url, {
       headers: {
@@ -59,19 +87,26 @@ export class HttpFlatterClient implements FlatterClient {
       },
       signal: AbortSignal.timeout(this.timeoutMs),
     });
-    if (response.status === 404) return null;
     if (!response.ok) {
       // Never echo the URL: it would leak the private host into logs and tool output.
       throw new Error(`Flatter price-context request failed with HTTP ${String(response.status)}`);
     }
-    const body: unknown = await response.json();
-    if (body === null) return null;
-    const parsed = priceContextResponseSchema.safeParse(body);
+    const parsed = priceContextResponseSchema.safeParse(await response.json());
     if (!parsed.success) {
       throw new Error("Flatter price-context response has an unexpected shape");
     }
-    if (parsed.data.samples === 0) return null;
-    return parsed.data;
+    // The endpoint returns one cell per requested disposition; we ask for at most one.
+    const cell = parsed.data.cells[0];
+    if (!cell || cell.samples === 0) return null;
+    return {
+      level: cell.level,
+      levelName: cell.geoId,
+      disposition: cell.disposition,
+      samples: cell.samples,
+      lowM2: cell.lowM2,
+      medianM2: cell.medianM2,
+      highM2: cell.highM2,
+    };
   }
 }
 

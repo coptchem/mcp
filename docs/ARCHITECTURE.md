@@ -53,9 +53,13 @@ Estimate = area x median CZK/m2; band = area x p25 and area x p75; rounded to wh
   missing disposition) come back as `isError: true` with a plain explanation. "No usable cell" is not
   an error: text says so, `cell` and `estimate` are `null`.
 - **Flatter API** (`FLATTER_API_BASE_URL`): `GET catalog/price-context` with query parameters
-  `transaction`, `category`, `disposition?`, `praha_cast?`, `obec`, `okres`, `kraj`, header
-  `Authorization: Bearer <FLATTER_SERVICE_KEY>`. Exact parameter names are still to be confirmed
-  against `flatter-v2` (brief, open question 3). On failure the tool reports an error without the URL.
+  `type` (`prodej|pronajem`), `category`, `subcategory?` (filter subcategory such as `2+kk`, one
+  representative per data disposition), `city`, `district` (Prague city part `Praha N` when known,
+  otherwise the district), `region`; header `Authorization: Bearer <FLATTER_SERVICE_KEY>`.
+  Response `{ mode, bandPct, cells: [{ disposition, level, geoId, samples, medianM2, lowM2, highM2,
+medianKc, lowKc, highKc }] }`, `cells: []` when nothing passes the minimum sample count.
+  Contract confirmed against `flatter-v2` on 2026-12-09 (service key accepted by `search` and
+  `price-context` only). On failure the tool reports an error without the URL.
 - **Mapy.cz REST API v1**: `/v1/geocode` and `/v1/rgeocode` with `apikey`. Administrative names are
   read from `regionalStructure`; the mapping (especially Prague city parts) is unverified against a
   real response and marked `TODO(verify)` in `src/geo/mapy-geocoder.ts`.
