@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
-import { HttpFlatterClient } from "../src/flatter/http-client.js";
+import { HttpFlatterClient, priceContextResponseSchema } from "../src/flatter/http-client.js";
 
 // Response shape taken from flatter-v2 server/services/catalog/price-context.js (2026-12-09).
 const prague2Response = {
@@ -121,6 +123,31 @@ describe("HttpFlatterClient", () => {
         location: { municipality: "Brno", district: "Brno-město", region: "Jihomoravský kraj" },
       }),
     ).rejects.toThrow(/HTTP 401$/);
+  });
+
+  it("parses the response recorded from the production API on 2026-12-10", async () => {
+    const recorded: unknown = JSON.parse(
+      readFileSync(
+        new URL("../fixtures/recorded/price-context-praha-2-byt-2kk.json", import.meta.url),
+        "utf8",
+      ),
+    );
+    expect(priceContextResponseSchema.safeParse(recorded).success).toBe(true);
+
+    const { client } = clientWith(() => json(recorded));
+    const cell = await client.getPriceContext({
+      transaction: "prodej",
+      category: "byt",
+      disposition: "2",
+      location: {
+        pragueDistrict: "Praha 2",
+        municipality: "Praha",
+        district: "Hlavní město Praha",
+        region: "Praha",
+      },
+    });
+    expect(cell).toMatchObject({ level: "praha_cast", levelName: "Praha 2", samples: 430 });
+    expect(cell?.medianM2).toBe(199125);
   });
 
   it("rejects an unexpected response shape", async () => {

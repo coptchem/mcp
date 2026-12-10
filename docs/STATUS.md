@@ -5,20 +5,32 @@ what changed, where the detail is, what stays open. Longer analysis belongs in t
 
 ## What runs
 
-Nothing deployed yet. The server runs locally on stdio against fixtures (`node dist/index.js`) or
-real APIs with `.env`. Production target: Docker + Caddy on the Hetzner box, `mcp.kopecjan.cz`.
+Production: `https://mcp.kopecjan.cz/mcp` (Docker Compose in `/opt/mcp` on the Hetzner box, Caddy
+from the kopecjan.cz stack, bearer token). Real Flatter data via the service key; the geocoder runs
+on fixtures until `MAPY_API_KEY` is set on the server. Locally: stdio against fixtures.
 
 ## Open items
 
-| Since      | What                                                                         | Detail                                         |
-| ---------- | ---------------------------------------------------------------------------- | ---------------------------------------------- |
-| 2026-12-09 | Deploy `flatter-v2` with the service key, put the key into both `.env` files | `docs/STATUS.md` 2026-12-09 (Flatter contract) |
-| 2026-12-09 | Verify Mapy.cz response mapping with recorded responses                      | `docs/BACKLOG.md` (High)                       |
-| 2026-12-09 | House CZK/m2 basis (floor vs plot area)                                      | `docs/brief.md` open question 1                |
-| 2026-12-09 | `nearby_listings` tool                                                       | `docs/brief.md` tool 2, `docs/BACKLOG.md`      |
-| 2026-12-09 | Deploy: Docker image on the server, Caddy route, claude.ai connector         | `docs/ARCHITECTURE.md`                         |
+| Since      | What                                                                    | Detail                                    |
+| ---------- | ----------------------------------------------------------------------- | ----------------------------------------- |
+| 2026-12-10 | `MAPY_API_KEY` on the server (Jan registers a key at developer.mapy.cz) | `docs/STATUS.md` 2026-12-10               |
+| 2026-12-10 | claude.ai custom connector (Jan adds URL and token in the claude.ai UI) | `docs/STATUS.md` 2026-12-10               |
+| 2026-12-09 | Verify Mapy.cz response mapping with recorded responses                 | `docs/BACKLOG.md` (High)                  |
+| 2026-12-09 | House CZK/m2 basis (floor vs plot area)                                 | `docs/brief.md` open question 1           |
+| 2026-12-09 | `nearby_listings` tool                                                  | `docs/brief.md` tool 2, `docs/BACKLOG.md` |
 
 ## Changelog
+
+### 2026-12-10 (deploy)
+
+- Flatter side: `FLATTER_SERVICE_KEY` generated on the Flatter server into its `.env`, API restarted;
+  verified 401 without key, 401 with a wrong key, 200 for `search` and `price-context` with the key.
+  One real `price-context` response recorded into `fixtures/recorded/` and parsed by a new test.
+- MCP side: `compose.yml` (own compose project, joins the proxy's network via `PROXY_NETWORK`, no
+  host port, 256 MB limit), `/opt/mcp/.env` on the server with a generated `MCP_BEARER_TOKEN`, the
+  service key copied server to server over SSH (never shown in the session), Caddy site block
+  `mcp.kopecjan.cz` added in the `coptchem/kopecjan` repo. Procedure in `docs/ARCHITECTURE.md`.
+- Open: `MAPY_API_KEY` (geocoder on fixtures until then), claude.ai connector, `nearby_listings`.
 
 ### 2026-12-09 (Flatter contract)
 

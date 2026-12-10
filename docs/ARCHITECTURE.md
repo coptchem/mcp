@@ -70,19 +70,27 @@ medianKc, lowKc, highKc }] }`, `cells: []` when nothing passes the minimum sampl
 
 - Local: `corepack pnpm dev` (stdio via tsx) or `node dist/index.js` after `pnpm build`.
   `.mcp.json` registers it for Claude Code. Without API env variables the server uses fixtures.
-- Production (planned, not yet deployed): Docker image from `Dockerfile`, Streamable HTTP on port 3000
-  inside the container, Caddy on the host terminates TLS for `mcp.kopecjan.cz` and proxies `/mcp`.
-  Env (`MCP_BEARER_TOKEN`, Flatter and Mapy variables) lives only on the server. claude.ai connects
-  as a custom connector with sign-in method "API key".
+- Production (since 2026-12-10): Docker image from `Dockerfile`, started by `compose.yml` in `/opt/mcp`
+  on the Hetzner box. The container publishes no port; it joins the reverse proxy's Docker network
+  (`PROXY_NETWORK` in the server `.env`). Caddy, which runs in the kopecjan.cz compose project on the
+  same host, terminates TLS for `mcp.kopecjan.cz` and proxies to `mcp:3000` (site block in
+  `coptchem/kopecjan`, `deploy/Caddyfile`). Env (`MCP_BEARER_TOKEN`, Flatter and Mapy variables)
+  lives only in `/opt/mcp/.env` (mode 600); the bearer token and the Flatter service key were
+  generated on the servers with `openssl rand -hex 32` and never left them. claude.ai connects as
+  a custom connector with sign-in method "API key".
+- Deploy or update: `cd /opt/mcp && git pull --ff-only && docker compose up -d --build`, then
+  `curl https://mcp.kopecjan.cz/healthz`. Changing `.env` needs `docker compose up -d` (recreates
+  the container). Push to `main` only runs CI, nothing deploys automatically.
 - CI: `.github/workflows/ci.yml` runs lint (eslint, prettier, dash check), typecheck, tests and build
   on Node 22, then builds the Docker image without pushing it.
 
 ## Decisions (short ADR)
 
-| Date       | Decision                                                      | Why                                                                       | Rejected                                |
-| ---------- | ------------------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------- |
-| 2026-12-09 | Stateless Streamable HTTP, new server per request             | No session state needed for read-only tools, simplest to run behind Caddy | Stateful sessions, SSE legacy transport |
-| 2026-12-09 | Fixture implementations behind `FlatterClient` and `Geocoder` | Tests without network, offline dev, public repo without credentials       | Mocking fetch per test                  |
-| 2026-12-09 | Output schema with nullable `cell` and `estimate`             | "No data" must be structured too, never a guessed number                  | Throwing an error for no data           |
-| 2026-12-09 | Pure domain module (`src/domain/`) separate from tools        | Band arithmetic and disposition mapping testable without MCP              | Logic inside tool handlers              |
-| 2026-12-09 | Mapy.cz as geocoder, Nominatim fallback not yet built         | Best Czech address coverage, free key                                     | Google Geocoding (cost, key handling)   |
+| Date       | Decision                                                      | Why                                                                       | Rejected                                                             |
+| ---------- | ------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 2026-12-09 | Stateless Streamable HTTP, new server per request             | No session state needed for read-only tools, simplest to run behind Caddy | Stateful sessions, SSE legacy transport                              |
+| 2026-12-09 | Fixture implementations behind `FlatterClient` and `Geocoder` | Tests without network, offline dev, public repo without credentials       | Mocking fetch per test                                               |
+| 2026-12-09 | Output schema with nullable `cell` and `estimate`             | "No data" must be structured too, never a guessed number                  | Throwing an error for no data                                        |
+| 2026-12-09 | Pure domain module (`src/domain/`) separate from tools        | Band arithmetic and disposition mapping testable without MCP              | Logic inside tool handlers                                           |
+| 2026-12-09 | Mapy.cz as geocoder, Nominatim fallback not yet built         | Best Czech address coverage, free key                                     | Google Geocoding (cost, key handling)                                |
+| 2026-12-10 | Own compose project joining the proxy Docker network          | Deploys independent of the website, no port on the host                   | Service inside the kopecjan compose file, host port behind the proxy |

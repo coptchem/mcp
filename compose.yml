@@ -1,0 +1,28 @@
+# Production stack for the MCP server on Jan's Hetzner box (checked out in /opt/mcp).
+# The reverse proxy (Caddy) runs in a separate compose project and terminates TLS for
+# mcp.kopecjan.cz; this service only joins the proxy's Docker network, so nothing is published
+# on the host and the proxy reaches it as http://mcp:3000.
+#
+# Deploy or update:
+#   cd /opt/mcp && git pull --ff-only && docker compose up -d --build
+#
+# Secrets (MCP_BEARER_TOKEN, Flatter and Mapy variables) live in /opt/mcp/.env, never in git.
+# PROXY_NETWORK in the same .env names the proxy's network (compose reads .env for ${...}).
+# Do not set MCP_HTTP_HOST in that .env: the image binds 0.0.0.0 inside the container.
+
+services:
+  mcp:
+    build: .
+    image: flatter-price-estimate-mcp:latest
+    container_name: mcp
+    restart: unless-stopped
+    env_file:
+      - .env
+    expose:
+      - "3000"
+    mem_limit: 256m
+
+networks:
+  default:
+    name: ${PROXY_NETWORK:-proxy}
+    external: true

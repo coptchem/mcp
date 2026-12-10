@@ -32,9 +32,9 @@ Without `FLATTER_API_BASE_URL`, `FLATTER_SERVICE_KEY` and `MAPY_API_KEY` the ser
 recorded fixtures in `fixtures/`, so the whole flow can be tried without any credentials. Copy
 `.env.example` to `.env` for real data. `.mcp.json` registers the built server for Claude Code.
 
-Production: `node dist/index.js --http` (or the Docker image) serves `POST /mcp` behind a reverse
-proxy that terminates TLS. Every request must carry `Authorization: Bearer <MCP_BEARER_TOKEN>`;
-`GET /healthz` is open.
+Production: `node dist/index.js --http` (or the Docker image, see `compose.yml`) serves `POST /mcp`
+behind a reverse proxy that terminates TLS. Every request must carry
+`Authorization: Bearer <MCP_BEARER_TOKEN>`; `GET /healthz` is open.
 
 ## Layout
 

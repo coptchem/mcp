@@ -1,0 +1,19 @@
+{
+  "_recorded": "2026-12-10, GET /api/catalog/price-context?type=prodej&category=byt&subcategory=2%2Bkk&city=Praha&district=Praha%202&region=Praha against flatter-v2 d40476e",
+  "mode": "quartile",
+  "bandPct": 12,
+  "cells": [
+    {
+      "disposition": "2",
+      "level": "praha_cast",
+      "geoId": "Praha 2",
+      "samples": 430,
+      "medianM2": 199125,
+      "lowM2": 173793,
+      "highM2": 234543,
+      "medianKc": 10994500,
+      "lowKc": 9595817,
+      "highKc": 12950072
+    }
+  ]
+}

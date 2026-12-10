@@ -65,10 +65,12 @@ docker build -t flatter-price-estimate-mcp .
 
 ## Deployment
 
-Planned, not yet live: Docker image on the Hetzner box (SSH alias `hkopec`, same host as kopecjan.cz),
-Caddy terminates TLS for `mcp.kopecjan.cz` and proxies `/mcp` to the container. Env lives only on the
-server. Push to `main` runs CI (lint, typecheck, tests, build, docker build) but does not deploy.
-The deploy procedure goes into `docs/ARCHITECTURE.md` once the first deploy is done.
+Live since 2026-12-10 on the Hetzner box (SSH alias `hkopec`, same host as kopecjan.cz): `compose.yml`
+in `/opt/mcp`, container on the proxy's Docker network, Caddy from the kopecjan.cz stack terminates
+TLS for `mcp.kopecjan.cz`. Env only in `/opt/mcp/.env` on the server. Push to `main` runs CI (lint,
+typecheck, tests, build, docker build) but does not deploy. Deploy by hand:
+`cd /opt/mcp && git pull --ff-only && docker compose up -d --build` (detail in `docs/ARCHITECTURE.md`,
+Environments and deployment).
 
 ## Working with Claude Code
 
