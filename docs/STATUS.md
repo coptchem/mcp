@@ -30,6 +30,11 @@ on fixtures until `MAPY_API_KEY` is set on the server. Locally: stdio against fi
   host port, 256 MB limit), `/opt/mcp/.env` on the server with a generated `MCP_BEARER_TOKEN`, the
   service key copied server to server over SSH (never shown in the session), Caddy site block
   `mcp.kopecjan.cz` added in the `coptchem/kopecjan` repo. Procedure in `docs/ARCHITECTURE.md`.
+- Verified live: `GET /healthz` 200, `POST /mcp` 401 without or with a wrong token, 404 elsewhere,
+  HTTP 308 to HTTPS, HSTS on, Let's Encrypt certificate issued. With the token: `initialize`,
+  `tools/list` (2 tools) and `estimate_price` for the fixture address in Praha 2 returned the real
+  cell (`praha_cast`, 430 samples) and a band in CZK. Caddy gotcha (bind-mounted Caddyfile keeps
+  the old inode after `git pull`) is documented in the kopecjan `compose.yml`.
 - Open: `MAPY_API_KEY` (geocoder on fixtures until then), claude.ai connector, `nearby_listings`.
 
 ### 2026-12-09 (Flatter contract)
