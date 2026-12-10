@@ -11,7 +11,8 @@ import { join } from "node:path";
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
 const command = JSON.parse(input || "{}").tool_input?.command ?? "";
-if (!/\bgit\b[^|;&]*\bcommit\b/.test(command)) process.exit(0);
+// `git [global options] commit`: a path such as hooks/pre-commit.mjs after `git add` is not a commit.
+if (!/\bgit\b(?:\s+(?:-C|-c|--git-dir|--work-tree)\s+\S+|\s+-\S+)*\s+commit\b/.test(command)) process.exit(0);
 if (/--no-verify|\s-n\b/.test(command)) deny("`git commit --no-verify` is not allowed in this repo.");
 
 const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
@@ -22,7 +23,14 @@ const sh = (cmd) => execSync(cmd, { cwd: root, stdio: "pipe", encoding: "utf8" }
 
 // 1. staged files
 const staged = sh("git diff --cached --name-only --diff-filter=ACMR").split("\n").filter(Boolean);
-if (staged.length === 0) process.exit(0); // e.g. `git commit --amend` with nothing staged: let git decide
+if (staged.length === 0) {
+  // The hook runs before the command, so `git add ... && git commit` in one command would stage
+  // after this check and bypass everything below. Require staging in a separate command.
+  if (/\bgit\b[^|;&]*\badd\b/.test(command)) {
+    deny("Stage files in a separate command before `git commit`, so this hook can check what is staged.");
+  }
+  process.exit(0); // e.g. `git commit --amend` with nothing staged: let git decide
+}
 
 for (const re of cfg.forbiddenStagedFiles ?? []) {
   const hit = staged.find((f) => new RegExp(re).test(f) && !/\.env\.example$/.test(f));

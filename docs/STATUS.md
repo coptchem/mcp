@@ -27,6 +27,9 @@ Mapy.cz. Locally: stdio against fixtures.
   Praha" (prefix stripped, "Kraj Vysočina" kept). Real geocode and rgeocode responses recorded in
   `fixtures/recorded/mapy-*.json`, `tests/mapy-geocoder.test.ts` rewritten on them (49 tests).
   BACKLOG High item for the Mapy.cz mapping closed.
+- Process gap found: the pre-commit hook runs before the command, so staging and committing in one
+  Bash command skipped every check (an unformatted `docs/BACKLOG.md` reached `main`, CI caught it).
+  The hook now denies `git add` combined with the commit; stage first, commit in a separate command.
 
 ### 2026-12-10 (deploy)
 
