@@ -12,13 +12,16 @@ export interface MapyGeocoderOptions {
 }
 
 /**
- * Subset of the Mapy.cz REST API v1 geocode / rgeocode response we rely on.
- * TODO(verify): the regionalStructure types below are from the public docs and need to be checked
- * against a recorded real response, especially how Prague city districts ("Praha 2") appear.
+ * Subset of the Mapy.cz REST API v1 geocode / rgeocode response we rely on. Verified on 2026-12-10
+ * against real responses recorded in fixtures/recorded/mapy-*.json: `label` is the item type
+ * ("Adresa"), the address itself is `name` plus `location` ("Praha 2 - Vinohrady, Česko");
+ * regionalStructure lists "Praha N" as a municipality_part, the district as "okres X" and the
+ * region as "Jihomoravský kraj", "Kraj Vysočina" or "kraj Hlavní město Praha".
  */
 const mapyItemSchema = z.object({
   name: z.string(),
   label: z.string(),
+  location: z.string().optional(),
   position: z.object({ lon: z.number(), lat: z.number() }),
   regionalStructure: z.array(z.object({ name: z.string(), type: z.string() })),
 });
@@ -74,7 +77,13 @@ export class MapyGeocoder implements Geocoder {
 export function mapyItemToLocation(item: MapyItem): ResolvedLocation | null {
   const admin = adminFromRegionalStructure(item.regionalStructure);
   if (!admin) return null;
-  return { lat: item.position.lat, lon: item.position.lon, label: item.label, admin };
+  return { lat: item.position.lat, lon: item.position.lon, label: labelOf(item), admin };
+}
+
+/** "Korunní 586/2, Praha 2 - Vinohrady": the address name plus its location without the country. */
+function labelOf(item: MapyItem): string {
+  const location = item.location?.replace(/,\s*(Česko|Czechia|Czech Republic)$/i, "").trim();
+  return location ? `${item.name}, ${location}` : item.name;
 }
 
 function adminFromRegionalStructure(
@@ -86,7 +95,9 @@ function adminFromRegionalStructure(
   const municipality = structure.find((s) => s.type === "regional.municipality")?.name;
   const regions = structure.filter((s) => s.type === "regional.region").map((s) => s.name);
   const district = regions.find((r) => /^okres /i.test(r))?.replace(/^okres /i, "");
-  const region = regions.find((r) => !/^okres /i.test(r));
+  // Mapy.cz says "kraj Hlavní město Praha" for Prague; Flatter and the official name have no prefix.
+  // "Kraj Vysočina" (capital K) is the official name and stays.
+  const region = regions.find((r) => !/^okres /i.test(r))?.replace(/^kraj /, "");
   if (!municipality || !region) return null;
 
   const pragueDistrict = structure

@@ -61,8 +61,10 @@ medianKc, lowKc, highKc }] }`, `cells: []` when nothing passes the minimum sampl
   Contract confirmed against `flatter-v2` on 2026-12-09 (service key accepted by `search` and
   `price-context` only). On failure the tool reports an error without the URL.
 - **Mapy.cz REST API v1**: `/v1/geocode` and `/v1/rgeocode` with `apikey`. Administrative names are
-  read from `regionalStructure`; the mapping (especially Prague city parts) is unverified against a
-  real response and marked `TODO(verify)` in `src/geo/mapy-geocoder.ts`.
+  read from `regionalStructure` (`regional.municipality`, `regional.region` twice: "okres X" and the
+  region, Prague city part "Praha N" as `regional.municipality_part`); the label is `name` plus
+  `location` without the country. Verified on 2026-12-10 against recorded responses in
+  `fixtures/recorded/mapy-*.json`. Region "kraj Hlavní město Praha" is returned as "Hlavní město Praha".
 - **Google Maps links**: parsed locally. Only `maps.app.goo.gl` and `goo.gl/maps/...` are requested
   (HEAD, manual redirects, at most 3 hops, only redirects to Google Maps hosts are accepted).
 

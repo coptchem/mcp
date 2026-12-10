@@ -6,20 +6,27 @@ what changed, where the detail is, what stays open. Longer analysis belongs in t
 ## What runs
 
 Production: `https://mcp.kopecjan.cz/mcp` (Docker Compose in `/opt/mcp` on the Hetzner box, Caddy
-from the kopecjan.cz stack, bearer token). Real Flatter data via the service key; the geocoder runs
-on fixtures until `MAPY_API_KEY` is set on the server. Locally: stdio against fixtures.
+from the kopecjan.cz stack, bearer token). Real Flatter data via the service key, real geocoding via
+Mapy.cz. Locally: stdio against fixtures.
 
 ## Open items
 
 | Since      | What                                                                    | Detail                                    |
 | ---------- | ----------------------------------------------------------------------- | ----------------------------------------- |
-| 2026-12-10 | `MAPY_API_KEY` on the server (Jan registers a key at developer.mapy.cz) | `docs/STATUS.md` 2026-12-10               |
 | 2026-12-10 | claude.ai custom connector (Jan adds URL and token in the claude.ai UI) | `docs/STATUS.md` 2026-12-10               |
-| 2026-12-09 | Verify Mapy.cz response mapping with recorded responses                 | `docs/BACKLOG.md` (High)                  |
 | 2026-12-09 | House CZK/m2 basis (floor vs plot area)                                 | `docs/brief.md` open question 1           |
 | 2026-12-09 | `nearby_listings` tool                                                  | `docs/brief.md` tool 2, `docs/BACKLOG.md` |
 
 ## Changelog
+
+### 2026-12-10 (Mapy.cz)
+
+- Jan set `MAPY_API_KEY` on the server; real addresses (Brno, Praha, Jihlava) resolve. Two mapping
+  bugs seen in the live output and fixed: the label showed Mapy's type word "Adresa" (now `name` plus
+  `location`, "Veveří 331/95, Brno - Veveří") and Prague's region came back as "kraj Hlavní město
+  Praha" (prefix stripped, "Kraj Vysočina" kept). Real geocode and rgeocode responses recorded in
+  `fixtures/recorded/mapy-*.json`, `tests/mapy-geocoder.test.ts` rewritten on them (49 tests).
+  BACKLOG High item for the Mapy.cz mapping closed.
 
 ### 2026-12-10 (deploy)
 
