@@ -7,17 +7,27 @@ what changed, where the detail is, what stays open. Longer analysis belongs in t
 
 Production: `https://mcp.kopecjan.cz/mcp` (Docker Compose in `/opt/mcp` on the Hetzner box, Caddy
 from the kopecjan.cz stack, bearer token). Real Flatter data via the service key, real geocoding via
-Mapy.cz. Locally: stdio against fixtures.
+Mapy.cz. Connected to Jan's claude.ai account as a custom connector (API key, Authorization: Bearer)
+and used from the web and the phone. Locally: stdio against fixtures.
 
 ## Open items
 
-| Since      | What                                                                    | Detail                                    |
-| ---------- | ----------------------------------------------------------------------- | ----------------------------------------- |
-| 2026-12-10 | claude.ai custom connector (Jan adds URL and token in the claude.ai UI) | `docs/STATUS.md` 2026-12-10               |
-| 2026-12-09 | House CZK/m2 basis (floor vs plot area)                                 | `docs/brief.md` open question 1           |
-| 2026-12-09 | `nearby_listings` tool                                                  | `docs/brief.md` tool 2, `docs/BACKLOG.md` |
+| Since      | What                                              | Detail                                    |
+| ---------- | ------------------------------------------------- | ----------------------------------------- |
+| 2026-12-09 | `nearby_listings` tool (next session starts here) | `docs/brief.md` tool 2, `docs/BACKLOG.md` |
+| 2026-12-09 | House CZK/m2 basis (floor vs plot area)           | `docs/brief.md` open question 1           |
 
 ## Changelog
+
+### 2026-12-10 (connector)
+
+- Jan added the custom connector in claude.ai (Settings, Connectors, Add custom connector; URL with
+  `/mcp`, sign-in method API key sent as `Authorization: Bearer`). Status "connected", estimates
+  work in chat. Milestone 1 of the brief (`estimate_price` live for Jan) is done.
+- Next session: `nearby_listings` (what is for sale or rent around a point, also the comparables
+  tool). Start from `docs/brief.md` tool 2 and the BACKLOG Medium item: decide `catalog/search` vs
+  a dedicated endpoint, add `searchListings` to `FlatterClient`, fixture listings, the tool, tests.
+  The service key already covers `GET /api/catalog/search`.
 
 ### 2026-12-10 (Mapy.cz)
 
