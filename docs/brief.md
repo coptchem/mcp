@@ -97,8 +97,12 @@ Google Maps link (contains coordinates) or type the address. Nothing more is pos
 
 ## Open questions
 
-1. For houses, is Flatter's CZK/m2 based on usable floor area or on plot area? Check in the backend
-   (`analyticsreal.com`, cenmap aggregation) before trusting house estimates.
+1. Answered 2026-12-11: for houses Flatter's CZK/m2 is based on usable floor area. The backend audit
+   (`analyticsreal.com`, `docs/AUDIT_PLOCHA_DOMU.md`) found the structured portals correct in 99.9 %
+   and about 7 % of Bazos houses carrying plot area; since 2026-12-11 the aggregation keeps plot area
+   in its own column (`land_area`), excludes listings whose area equals the plot or falls under
+   3 000 CZK/m2, and also publishes house cells split by subtype (family house, cottage, other). The
+   tool still reads the cell without subtype, so its caveat now says the band mixes house types.
 2. Is `catalog/search` with `lat`/`lon`/`radius` enough for comparables, or is a dedicated lightweight
    endpoint cheaper for Flatter's server?
 3. Exact service-key middleware shape on the Flatter side and which routes get it.

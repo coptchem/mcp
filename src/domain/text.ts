@@ -64,7 +64,7 @@ export const MESSAGES = {
     caveatNoDisposition:
       "Data pro zadanou dispozici nebyla k dispozici, použita cena bez dispozice.",
     caveatHouseArea:
-      "U domů zatím není ověřeno, zda cena za m2 vychází z užitné plochy nebo z plochy pozemku.",
+      "U domů je cena za m2 z užitné plochy (inzeráty s plochou pozemku místo užitné jsou vyřazeny); pásmo zahrnuje rodinné domy, chaty i ostatní objekty dohromady.",
     caveatAttributes: (names: string) =>
       `Tyto údaje odhad nezohledňuje (data je neobsahují): ${names}.`,
     resolvedTitle: "Lokalita",
@@ -100,7 +100,7 @@ export const MESSAGES = {
     caveatNoDisposition:
       "No data for the requested disposition, the price without disposition was used.",
     caveatHouseArea:
-      "For houses it is not yet verified whether CZK per m2 is based on floor area or plot area.",
+      "For houses CZK per m2 is based on floor area (listings carrying plot area instead are excluded); the band mixes family houses, cottages and other buildings.",
     caveatAttributes: (names: string) =>
       `These attributes are not reflected in the estimate (the data does not contain them): ${names}.`,
     resolvedTitle: "Location",

@@ -15,9 +15,19 @@ and used from the web and the phone. Locally: stdio against fixtures.
 | Since      | What                                              | Detail                                    |
 | ---------- | ------------------------------------------------- | ----------------------------------------- |
 | 2026-12-09 | `nearby_listings` tool (next session starts here) | `docs/brief.md` tool 2, `docs/BACKLOG.md` |
-| 2026-12-09 | House CZK/m2 basis (floor vs plot area)           | `docs/brief.md` open question 1           |
 
 ## Changelog
+
+### 2026-12-11 (house caveat)
+
+- Open question 1 answered by the backend audit (`analyticsreal.com`, `docs/AUDIT_PLOCHA_DOMU.md`):
+  house CZK/m2 is floor area. Since 2026-12-11 the backend keeps plot area in `land_area`, filters
+  houses whose area equals the plot or is under 3 000 CZK/m2, and publishes house cells by subtype.
+- `caveatHouseArea` (cs, en) rewritten: no longer "not verified", now states the floor area basis and
+  that the cell mixes family houses, cottages and other buildings (the tool still reads the cell
+  without subtype). Test added in `tests/estimate-price.tool.test.ts`. BACKLOG High item done.
+- Open: read the subtype cell (rodinny, chata-chalupa, ostatni) once `flatter-v2` price-context
+  exposes it; the caveat about mixed types can then go.
 
 ### 2026-12-10 (connector)
 

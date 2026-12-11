@@ -71,6 +71,19 @@ describe("estimate_price over MCP", () => {
     expect(text).toContain("floor, lift, ownership");
   });
 
+  it("explains the house CZK per m2 basis and the mixed house types", async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: "estimate_price",
+      arguments: { location: "náměstí Svobody 1, Brno", category: "dum", area_m2: 140 },
+    });
+    expect(result.isError).toBeFalsy();
+    const text = textOf(result);
+    expect(text).toContain("z užitné plochy");
+    expect(text).toContain("rodinné domy, chaty");
+    expect(text).not.toContain("není ověřeno");
+  });
+
   it("says plainly when no usable cell exists instead of guessing", async () => {
     const client = await connectedClient();
     const result = await client.callTool({
