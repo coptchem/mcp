@@ -10,33 +10,36 @@ band from Flatter's own market data. The same server is his first MCP project an
 
 ## Decisions
 
-| Topic             | Decision                                                                                                                                                                                                                                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scope v1          | Property price estimate only. Site telemetry idea dropped.                                                                                                                                                                                                                                                                   |
-| Repo              | `coptchem/mcp`, public, local folder `projects/mcp`.                                                                                                                                                                                                                                                                         |
-| Stack             | TypeScript, Node 22, pnpm, official MCP SDK, zod, Vitest.                                                                                                                                                                                                                                                                    |
-| Dev mode          | stdio, launched by Claude Code.                                                                                                                                                                                                                                                                                              |
-| Production        | Streamable HTTP in Docker on Jan's Hetzner box, Caddy TLS, `mcp.kopecjan.cz`.                                                                                                                                                                                                                                                |
-| Auth              | Static bearer token (claude.ai custom connector, "API key" sign-in, header `Authorization: Bearer`). OAuth with Google sign-in is a possible later step. TOTP is not applicable to a connector.                                                                                                                              |
-| Name in claude.ai | "Flatter Price Estimate". Visible only to Jan's account.                                                                                                                                                                                                                                                                     |
-| Flatter access    | Flatter's `price-context` and catalog routes require a user JWT today. A service-key path will be added on the Flatter side (`flatter-v2`, Express API): the auth middleware accepts either a user JWT or `Authorization: Bearer <FLATTER_SERVICE_KEY>` from env, only on the read-only catalog routes the MCP server needs. |
+| Topic             | Decision                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope v1          | Property price estimate only. Site telemetry idea dropped.                                                                                                                                                                                                                                                                       |
+| Repo              | `coptchem/mcp`, public, local folder `projects/mcp`.                                                                                                                                                                                                                                                                             |
+| Stack             | TypeScript, Node 22, pnpm, official MCP SDK, zod, Vitest.                                                                                                                                                                                                                                                                        |
+| Dev mode          | stdio, launched by Claude Code.                                                                                                                                                                                                                                                                                                  |
+| Production        | Streamable HTTP in Docker on Jan's Hetzner box, Caddy TLS, `mcp.kopecjan.cz`.                                                                                                                                                                                                                                                    |
+| Auth              | Static bearer token (claude.ai custom connector, "API key" sign-in, header `Authorization: Bearer`). OAuth with Google sign-in is a possible later step. TOTP is not applicable to a connector.                                                                                                                                  |
+| Name in claude.ai | "Flatter Price Estimate". Visible only to Jan's account.                                                                                                                                                                                                                                                                         |
+| Flatter access    | Since 2026-12-12: the backend's valuation API (`POST /api/v1/oceneni`, header `X-Api-Key`, key bound to this server's IP on the API side). The service-key path added to the frontend (`flatter-v2`) on 2026-12-09 was removed on 2026-12-12: the frontend is a client of the backend and must not serve data to other machines. |
 
 ## What Flatter data can price
 
-Flatter's backend recomputes `price_map_agg` daily. Each cell has:
+Flatter's backend keeps every listing it has seen in `normalized` (live and withdrawn) and runs a
+valuation engine over it (`valuation/engine.py` in `analyticsreal.com`, API contract v2):
 
 - transaction: `prodej` or `pronajem`
 - category: `byt`, `dum`, `pozemek`, `komercni`, `garaz`
-- disposition (optional): flats `1`, `2`, `3`, `4`, `5+`, `pokoj`; land `stavebni`, `zahrada`, `louka`, `les`, `pole`, `komercni`, `ostatni`
-- location level: `praha_cast` (Praha 1 to 22), `obec`, `okres`, `kraj`
-- values: median, p25 and p75 of CZK per m2, median total price in CZK, sample count
+- subcategory (optional except flats): flats `1+kk` to `5+1`, `6-a-vice`, `atyp`, `pokoj`; houses
+  `rodinny`, `chata-chalupa`, `ostatni`; land `stavebni`, `zahrada`, `louka`, `les`, `pole`,
+  `komercni`, `ostatni`
+- location: coordinates plus municipality, district, region; the engine searches from a 3 km circle
+  outwards (3 km, municipality, 8 km, district, 20 km, region) until it has enough comparables
+- area: comparables within plus or minus 35 % of the given size (0.3 to 3 times for non-building land)
 
-The existing endpoint `GET /api/catalog/price-context` already walks the cascade city part > municipality >
-district > region, prefers the cell with the disposition, falls back to the cell without it, and applies the
-minimum sample counts from Flatter settings. It returns `lowM2`, `medianM2`, `highM2`, `lowKc`, `highKc`,
-`samples`, `level`.
-
-Estimate = area in m2 x median CZK/m2, band = area x p25 and area x p75.
+The engine trims outliers (MAD rule), keeps live and withdrawn listings apart, discounts asking
+prices to a realized price with a factor calibrated on Czech paired data and returns the estimate,
+an interquartile range, CZK per m2, the comparable counts, the levels it ended on and a reliability
+score 0 to 100. Until 2026-12-12 the tool read one `price_map_agg` cell through the frontend and
+multiplied the median by the area; that path is gone.
 
 ## Inputs needed for a correct estimate
 
@@ -109,6 +112,6 @@ Google Maps link (contains coordinates) or type the address. Nothing more is pos
 
 ## Related repos
 
-- `flatter-v2`: Flatter web app and Express API (service key goes here).
-- `analyticsreal.com`: Flatter backend, scraping and price aggregation (source of `price_map_agg`).
+- `analyticsreal.com`: Flatter backend, scraping, valuation API (`valuation/`, the data source).
+- `flatter-v2`: Flatter web app and Express API (not used by this server since 2026-12-12).
 - `kopecjan`: Jan's site, same Hetzner box and Caddy that will host this server.

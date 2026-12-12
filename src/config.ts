@@ -2,10 +2,10 @@
 // so the rest of the code can be tested with plain objects and the public repo stays free of secrets.
 
 export interface Config {
-  /** Base URL of the Flatter API, for example https://example.invalid/api. Unset = fixture mode. */
+  /** Base URL of the Flatter valuation API, for example https://example.invalid/api/v1. Unset = fixture mode. */
   flatterApiBaseUrl: string | undefined;
-  /** Service key accepted by Flatter's read-only catalog routes. */
-  flatterServiceKey: string | undefined;
+  /** Partner key of the Flatter valuation API, sent as X-Api-Key. */
+  flatterApiKey: string | undefined;
   /** Mapy.cz REST API key. Unset = fixture geocoder. */
   mapyApiKey: string | undefined;
   /** Base URL of the Mapy.cz REST API. Public service, default is fine. */
@@ -19,7 +19,7 @@ export interface Config {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     flatterApiBaseUrl: trimToUndefined(env.FLATTER_API_BASE_URL),
-    flatterServiceKey: trimToUndefined(env.FLATTER_SERVICE_KEY),
+    flatterApiKey: trimToUndefined(env.FLATTER_API_KEY),
     mapyApiKey: trimToUndefined(env.MAPY_API_KEY),
     mapyApiBaseUrl: trimToUndefined(env.MAPY_API_BASE_URL) ?? "https://api.mapy.cz",
     mcpBearerToken: trimToUndefined(env.MCP_BEARER_TOKEN),

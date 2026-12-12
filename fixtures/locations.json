@@ -32,5 +32,16 @@
       "district": "Ostrava-město",
       "region": "Moravskoslezský kraj"
     }
+  },
+  {
+    "queries": ["úpice", "upice", "náměstí t. g. masaryka 30, úpice"],
+    "lat": 50.5123,
+    "lon": 16.0164,
+    "label": "náměstí T. G. Masaryka 30, Úpice",
+    "admin": {
+      "municipality": "Úpice",
+      "district": "Trutnov",
+      "region": "Královéhradecký kraj"
+    }
   }
 ]

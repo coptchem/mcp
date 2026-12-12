@@ -2,15 +2,16 @@
 // mode (no FLATTER_API_BASE_URL set), so the whole flow can be tried without any credentials.
 import { readFileSync } from "node:fs";
 
-import type { FixtureCell } from "./flatter/fixture-client.js";
+import type { FixtureValuation } from "./flatter/fixture-client.js";
 import type { FixtureLocation } from "./geo/fixture-geocoder.js";
 
 const FIXTURES_DIR = new URL("../fixtures/", import.meta.url);
 
-export function loadFixtureCells(): FixtureCell[] {
-  return JSON.parse(
-    readFileSync(new URL("price-cells.json", FIXTURES_DIR), "utf8"),
-  ) as FixtureCell[];
+export function loadFixtureValuations(): FixtureValuation[] {
+  const file = JSON.parse(readFileSync(new URL("valuations.json", FIXTURES_DIR), "utf8")) as {
+    cases: FixtureValuation[];
+  };
+  return file.cases;
 }
 
 export function loadFixtureLocations(): FixtureLocation[] {

@@ -6,17 +6,39 @@ what changed, where the detail is, what stays open. Longer analysis belongs in t
 ## What runs
 
 Production: `https://mcp.kopecjan.cz/mcp` (Docker Compose in `/opt/mcp` on the Hetzner box, Caddy
-from the kopecjan.cz stack, bearer token). Real Flatter data via the service key, real geocoding via
-Mapy.cz. Connected to Jan's claude.ai account as a custom connector (API key, Authorization: Bearer)
+from the kopecjan.cz stack, bearer token). Real estimates from the Flatter backend's valuation API
+(`POST /oceneni`, API key bound to this server's IP), real geocoding via Mapy.cz. Connected to Jan's claude.ai account as a custom connector (API key, Authorization: Bearer)
 and used from the web and the phone. Locally: stdio against fixtures.
 
 ## Open items
 
-| Since      | What                                              | Detail                                    |
-| ---------- | ------------------------------------------------- | ----------------------------------------- |
-| 2026-12-09 | `nearby_listings` tool (next session starts here) | `docs/brief.md` tool 2, `docs/BACKLOG.md` |
+| Since      | What                                              | Detail                                                                                                                              |
+| ---------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-09 | `nearby_listings` tool (next session starts here) | `docs/brief.md` tool 2, `docs/BACKLOG.md`; data source must be the backend valuation API (`GET /api/v1/inzeraty`), not `flatter-v2` |
 
 ## Changelog
+
+### 2026-12-12 (valuation API)
+
+- Data source switched from the frontend's `GET /api/catalog/price-context` (one `price_map_agg`
+  cell, area times median) to the backend's `POST /api/v1/oceneni`: a real valuation with
+  comparables from a 3 km circle outwards, outlier trimming, live and withdrawn listings, asking to
+  realized discount, interquartile range and a reliability score. Decision of Jan: the frontend is
+  a client of the backend and must not serve data to other machines; the service key in
+  `flatter-v2` is removed in the same change set (frontend commit of the same day).
+- Rewritten: `src/flatter/*` (`estimate(query)`, `HttpFlatterClient` POST with `X-Api-Key`,
+  `parse.ts` zod schema, fixture client over `fixtures/valuations.json`, 7 real responses recorded
+  on 2026-12-12), `src/domain/disposition.ts` (flats pass through as stored, `6+` as `6-a-vice`,
+  house types `rodinny`, `chata-chalupa`, `ostatni` now accepted, land types as before),
+  `src/domain/estimate.ts` (rounding only), `src/domain/text.ts`, `src/tools/estimate-price.ts`
+  (new output: estimate, comparables, search, caveats; engine warnings and reliability reasons pass
+  through in Czech). Env: `FLATTER_API_KEY` replaces `FLATTER_SERVICE_KEY`, `FLATTER_API_BASE_URL`
+  now points at the backend `…/api/v1`. 56 tests, `pnpm check` green.
+- Example (fixtures): Praha 2 flat 2+kk 54 m2: 9 920 000 CZK, range 8.47 to 11.43 million,
+  reliability 90/100, 860 comparables within 3 km. Úpice family house 120 m2: 3 050 000 CZK, range
+  2.35 to 4.09 million, 32 comparables (the old cell gave 2.06 to 3.19 million from 82 mixed rows).
+- Open: deploy on the server after Jan sets `FLATTER_API_KEY` and the new base URL in `/opt/mcp/.env`;
+  then verify through the connector. Open item "house subtype cell" closed by this change.
 
 ### 2026-12-11 (house caveat)
 

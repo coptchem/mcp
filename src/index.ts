@@ -8,7 +8,7 @@ import type { Geocoder } from "./geo/types.js";
 import { FixtureFlatterClient } from "./flatter/fixture-client.js";
 import type { FlatterClient } from "./flatter/client.js";
 import { HttpFlatterClient } from "./flatter/http-client.js";
-import { loadFixtureCells, loadFixtureLocations } from "./fixtures.js";
+import { loadFixtureLocations, loadFixtureValuations } from "./fixtures.js";
 import { createServer } from "./server.js";
 import type { ToolDeps } from "./tools/deps.js";
 import { runHttp } from "./transport/http.js";
@@ -36,14 +36,14 @@ async function main(): Promise<void> {
 
 function buildDeps(config: ReturnType<typeof loadConfig>): ToolDeps {
   let flatter: FlatterClient;
-  if (config.flatterApiBaseUrl && config.flatterServiceKey) {
+  if (config.flatterApiBaseUrl && config.flatterApiKey) {
     flatter = new HttpFlatterClient({
       baseUrl: config.flatterApiBaseUrl,
-      serviceKey: config.flatterServiceKey,
+      apiKey: config.flatterApiKey,
     });
   } else {
-    console.error("FLATTER_API_BASE_URL or FLATTER_SERVICE_KEY not set: using fixture price data");
-    flatter = new FixtureFlatterClient(loadFixtureCells(), { minSamples: 5 });
+    console.error("FLATTER_API_BASE_URL or FLATTER_API_KEY not set: using fixture valuations");
+    flatter = new FixtureFlatterClient(loadFixtureValuations());
   }
 
   let geocoder: Geocoder;

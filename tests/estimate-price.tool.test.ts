@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { connectedClient, textOf } from "./helpers/deps.js";
+import { FlatterApiError } from "../src/flatter/client.js";
+import type { FlatterClient } from "../src/flatter/client.js";
+import { connectedClient, fixtureDeps, textOf } from "./helpers/deps.js";
 
 describe("estimate_price over MCP", () => {
   it("lists both tools with read-only annotations", async () => {
@@ -10,7 +12,7 @@ describe("estimate_price over MCP", () => {
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true);
   });
 
-  it("estimates a Prague flat in Czech from an address", async () => {
+  it("values a Prague flat in Czech from an address", async () => {
     const client = await connectedClient();
     const result = await client.callTool({
       name: "estimate_price",
@@ -24,12 +26,30 @@ describe("estimate_price over MCP", () => {
     expect(result.isError).toBeFalsy();
     const text = textOf(result);
     expect(text).toContain("Odhad ceny: prodej, byt, 2+kk, 54 m2");
-    expect(text).toContain("Praha 2 (městská část Prahy), 143 inzerátů, dispozice 2");
-    expect(text).toContain("7\u00a0236\u00a0000 Kč");
+    expect(text).toContain(
+      "Odhad: 9\u00a0920\u00a0000 Kč (rozpětí 8\u00a0470\u00a0000 Kč až 11\u00a0430\u00a0000 Kč), 183\u00a0700 Kč/m2",
+    );
+    expect(text).toContain("Nabídková cena: 10\u00a0340\u00a0000 Kč, 191\u00a0500 Kč/m2");
+    expect(text).toContain("Spolehlivost: vysoká (90/100)");
+    expect(text).toContain(
+      "Srovnatelné: 860 inzerátů (414 aktivních, 446 stažených), 22 extrémů vyřazeno, okruh 3 km od adresy, přesná dispozice, plocha ±35 %",
+    );
+    expect(text).toContain("nabídkových cen");
     expect(text).not.toMatch(/[\u2013\u2014]/);
     expect(result.structuredContent).toMatchObject({
-      cell: { level: "praha_cast", samples: 143 },
-      estimate: { areaM2: 54, lowKc: 6_372_000, medianKc: 7_236_000, highKc: 8_208_000 },
+      location: { pragueDistrict: "Praha 2" },
+      estimate: {
+        areaM2: 54,
+        priceKc: 9_920_000,
+        lowKc: 8_470_000,
+        highKc: 11_430_000,
+        askingPriceKc: 10_340_000,
+        pricePerM2Kc: 183_700,
+        method: "per_m2",
+        reliability: { score: 90, band: "vysoka" },
+      },
+      comparables: { used: 860, active: 414, withdrawn: 446 },
+      search: { geoLevel: "gps3", dispositionStep: "presna" },
     });
   });
 
@@ -49,29 +69,12 @@ describe("estimate_price over MCP", () => {
     expect(result.isError).toBeFalsy();
     const text = textOf(result);
     expect(text).toContain("Price estimate: rent, flat, 2+1, 50 m2");
-    expect(text).toContain("CZK 24,000");
+    expect(text).toContain("Estimate: CZK 20,700 (range CZK 18,700 to CZK 23,400), 414 CZK/m2");
+    expect(text).toContain("Reliability: high (98/100)");
     expect(text).toContain("asking prices");
   });
 
-  it("reports the fallback level and unpriced attributes as caveats", async () => {
-    const client = await connectedClient();
-    const result = await client.callTool({
-      name: "estimate_price",
-      arguments: {
-        location: "náměstí Svobody 1, Brno",
-        category: "byt",
-        disposition: "2+kk",
-        area_m2: 60,
-        attributes: { floor: 3, lift: true, ownership: "osobní" },
-      },
-    });
-    const text = textOf(result);
-    expect(text).toContain("použita úroveň: okres");
-    expect(text).toContain("použita cena bez dispozice");
-    expect(text).toContain("floor, lift, ownership");
-  });
-
-  it("explains the house CZK per m2 basis and the mixed house types", async () => {
+  it("explains a house without subtype and the floor area basis", async () => {
     const client = await connectedClient();
     const result = await client.callTool({
       name: "estimate_price",
@@ -79,27 +82,72 @@ describe("estimate_price over MCP", () => {
     });
     expect(result.isError).toBeFalsy();
     const text = textOf(result);
-    expect(text).toContain("z užitné plochy");
-    expect(text).toContain("rodinné domy, chaty");
+    expect(text).toContain("Spolehlivost: střední (60/100)");
+    expect(text).toContain("rodinné domy, chaty i ostatní objekty");
+    expect(text).toContain("plocha užitná");
+    expect(text).toContain("velký rozptyl cen");
     expect(text).not.toContain("není ověřeno");
   });
 
-  it("says plainly when no usable cell exists instead of guessing", async () => {
+  it("values a family house with its subtype and no mixed-types caveat", async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: "estimate_price",
+      arguments: {
+        location: "Úpice",
+        category: "dum",
+        disposition: "rodinny",
+        area_m2: 120,
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const text = textOf(result);
+    expect(text).toContain("Odhad ceny: prodej, dům, rodinny, 120 m2");
+    expect(text).toContain("Odhad: 3\u00a0050\u00a0000 Kč");
+    expect(text).toContain("32 inzerátů (6 aktivních, 26 stažených)");
+    expect(text).not.toContain("Typ domu nebyl zadán");
+  });
+
+  it("reports the fallback level, the engine's reasons and unpriced attributes as caveats", async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: "estimate_price",
+      arguments: {
+        location: "Hlavní 1, Horní Lhota",
+        transaction: "pronajem",
+        category: "komercni",
+        area_m2: 5000,
+        attributes: { floor: 1, parking: true },
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const text = textOf(result);
+    expect(text).toContain("Spolehlivost: nízká (18/100)");
+    expect(text).toContain("srovnatelné pochází z úrovně: kraj");
+    expect(text).toContain("málo srovnatelných (5)");
+    expect(text).toContain("floor, parking");
+    expect(result.structuredContent).toMatchObject({
+      search: { geoLevel: "kraj" },
+      estimate: { priceKc: 475_000, reliability: { band: "nizka" } },
+    });
+  });
+
+  it("says plainly when the data is too thin instead of guessing", async () => {
     const client = await connectedClient();
     const result = await client.callTool({
       name: "estimate_price",
       arguments: { location: "Hlavní 1, Horní Lhota", category: "garaz", area_m2: 20 },
     });
     expect(result.isError).toBeFalsy();
-    expect(textOf(result)).toContain("nemá pro tuto lokalitu");
+    expect(textOf(result)).toContain("dostatek srovnatelných");
     expect(result.structuredContent).toMatchObject({
       location: { municipality: "Horní Lhota" },
-      cell: null,
       estimate: null,
+      comparables: { used: 0 },
     });
   });
 
-  it("returns an error for a flat without disposition and for an unknown address", async () => {
+  it("returns an error for a flat without disposition, a wrong subtype and an unknown address", async () => {
     const client = await connectedClient();
     const noDisposition = await client.callTool({
       name: "estimate_price",
@@ -108,12 +156,46 @@ describe("estimate_price over MCP", () => {
     expect(noDisposition.isError).toBe(true);
     expect(textOf(noDisposition)).toContain("dispozici");
 
+    const wrongSubtype = await client.callTool({
+      name: "estimate_price",
+      arguments: { location: "Úpice", category: "garaz", disposition: "ostatni", area_m2: 20 },
+    });
+    expect(wrongSubtype.isError).toBe(true);
+    expect(textOf(wrongSubtype)).toContain("nepatří");
+
     const unknown = await client.callTool({
       name: "estimate_price",
       arguments: { location: "Nikde 999, Nikdeov", category: "dum", area_m2: 120 },
     });
     expect(unknown.isError).toBe(true);
     expect(textOf(unknown)).toContain("nepodařilo najít");
+  });
+
+  it("hides API failures behind a plain message and shows validation messages of the API", async () => {
+    const failing: FlatterClient = {
+      estimate: () => Promise.reject(new FlatterApiError(503)),
+    };
+    const down = await (
+      await connectedClient(fixtureDeps({ flatter: failing }))
+    ).callTool({
+      name: "estimate_price",
+      arguments: { location: "Úpice", category: "dum", area_m2: 120 },
+    });
+    expect(down.isError).toBe(true);
+    expect(textOf(down)).toContain("neodpovídá");
+    expect(textOf(down)).not.toContain("503");
+
+    const rejecting: FlatterClient = {
+      estimate: () => Promise.reject(new FlatterApiError(400, "Pole 'plocha_m2' musí být číslo.")),
+    };
+    const rejected = await (
+      await connectedClient(fixtureDeps({ flatter: rejecting }))
+    ).callTool({
+      name: "estimate_price",
+      arguments: { location: "Úpice", category: "dum", area_m2: 120, language: "en" },
+    });
+    expect(rejected.isError).toBe(true);
+    expect(textOf(rejected)).toContain("rejected the input: Pole 'plocha_m2'");
   });
 
   it("rejects invalid input through the schema", async () => {

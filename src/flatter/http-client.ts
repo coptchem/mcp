@@ -1,112 +1,72 @@
-import { z } from "zod";
-
 import type { FlatterClient } from "./client.js";
-import type { DataDisposition, PriceContext, PriceContextQuery } from "./types.js";
-import { FLAT_DISPOSITIONS, LAND_DISPOSITIONS, LOCATION_LEVELS } from "./types.js";
+import { FlatterApiError } from "./client.js";
+import { parseValuation } from "./parse.js";
+import type { Valuation, ValuationQuery } from "./types.js";
 
 export interface HttpFlatterClientOptions {
-  /** Base URL of the Flatter API, from FLATTER_API_BASE_URL. Never hardcoded. */
+  /** Base URL of the Flatter valuation API (…/api/v1), from FLATTER_API_BASE_URL. Never hardcoded. */
   baseUrl: string;
-  /** Service key from FLATTER_SERVICE_KEY, sent as a bearer token. */
-  serviceKey: string;
+  /** Partner key from FLATTER_API_KEY, sent as X-Api-Key. The API binds it to this server's IP. */
+  apiKey: string;
   fetch?: typeof fetch;
+  /** The engine runs several SQL queries per valuation; production answers in well under 5 s. */
   timeoutMs?: number;
 }
 
 /**
- * Response of GET /api/catalog/price-context in flatter-v2
- * (server/services/catalog/price-context.js, contract confirmed 2026-12-09).
- * `cells` is empty when no cell passes Flatter's minimum sample count.
- * `lowM2` / `highM2` are p25 / p75 in mode "quartile" or median +- bandPct % in mode "band".
+ * Talks to `POST {baseUrl}/oceneni` of the Flatter backend (analyticsreal.com, `valuation/`).
+ * The request carries the subcategory, administrative names, coordinates and area; the engine
+ * picks comparables (live and recently withdrawn listings), trims outliers and returns an estimate
+ * with an interval, a reliability score and the search levels it ended on.
  */
-const cellSchema = z.object({
-  disposition: z.enum([...FLAT_DISPOSITIONS, ...LAND_DISPOSITIONS]).nullable(),
-  level: z.enum(LOCATION_LEVELS),
-  geoId: z.string().min(1),
-  samples: z.number().int().nonnegative(),
-  medianM2: z.number().positive(),
-  lowM2: z.number().positive(),
-  highM2: z.number().positive(),
-  medianKc: z.number().nullable(),
-  lowKc: z.number().nullable(),
-  highKc: z.number().nullable(),
-});
-
-export const priceContextResponseSchema = z.object({
-  mode: z.enum(["quartile", "band"]).nullable(),
-  bandPct: z.number().optional(),
-  cells: z.array(cellSchema),
-});
-
-/**
- * Flatter keys the endpoint by filter subcategory ("2+kk"), not by the data disposition ("2").
- * Any subcategory that maps to the same data disposition gives the same cell, so one
- * representative per disposition is enough.
- */
-const SUBCATEGORY_FOR_DISPOSITION: Record<DataDisposition, string> = {
-  "1": "1+kk",
-  "2": "2+kk",
-  "3": "3+kk",
-  "4": "4+kk",
-  "5+": "5+kk",
-  pokoj: "pokoj",
-  stavebni: "stavebni",
-  zahrada: "zahrada",
-  louka: "louka",
-  les: "les",
-  pole: "pole",
-  komercni: "komercni",
-  ostatni: "ostatni",
-};
-
 export class HttpFlatterClient implements FlatterClient {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
 
   constructor(private readonly options: HttpFlatterClientOptions) {
     this.fetchImpl = options.fetch ?? fetch;
-    this.timeoutMs = options.timeoutMs ?? 8000;
+    this.timeoutMs = options.timeoutMs ?? 15000;
   }
 
-  async getPriceContext(query: PriceContextQuery): Promise<PriceContext | null> {
-    const url = new URL("catalog/price-context", ensureTrailingSlash(this.options.baseUrl));
-    url.searchParams.set("type", query.transaction);
-    url.searchParams.set("category", query.category);
-    if (query.disposition) {
-      url.searchParams.set("subcategory", SUBCATEGORY_FOR_DISPOSITION[query.disposition]);
-    }
-    // Flatter's cascade reads the Prague city part from `district` ("Praha 2") with city "Praha".
-    url.searchParams.set("city", query.location.municipality);
-    url.searchParams.set("district", query.location.pragueDistrict ?? query.location.district);
-    url.searchParams.set("region", query.location.region);
+  async estimate(query: ValuationQuery): Promise<Valuation> {
+    const url = new URL("oceneni", ensureTrailingSlash(this.options.baseUrl));
+    const body = {
+      kategorie: query.category,
+      transakce: query.transaction,
+      ...(query.disposition ? { dispozice: query.disposition } : {}),
+      obec: query.location.municipality,
+      okres: query.location.district,
+      kraj: query.location.region,
+      ...(query.gps ? { gps: { lat: query.gps.lat, lon: query.gps.lon } } : {}),
+      plocha_m2: query.areaM2,
+    };
 
     const response = await this.fetchImpl(url, {
+      method: "POST",
       headers: {
-        Authorization: `Bearer ${this.options.serviceKey}`,
+        "X-Api-Key": this.options.apiKey,
+        "Content-Type": "application/json",
         Accept: "application/json",
       },
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) {
-      // Never echo the URL: it would leak the private host into logs and tool output.
-      throw new Error(`Flatter price-context request failed with HTTP ${String(response.status)}`);
+      // Never echo the URL or the key: they would leak into logs and tool output.
+      throw new FlatterApiError(response.status, await clientErrorDetail(response));
     }
-    const parsed = priceContextResponseSchema.safeParse(await response.json());
-    if (!parsed.success) {
-      throw new Error("Flatter price-context response has an unexpected shape");
-    }
-    // The endpoint returns one cell per requested disposition; we ask for at most one.
-    const cell = parsed.data.cells[0];
-    if (!cell || cell.samples === 0) return null;
-    return {
-      level: cell.level,
-      levelName: cell.geoId,
-      disposition: cell.disposition,
-      samples: cell.samples,
-      lowM2: cell.lowM2,
-      medianM2: cell.medianM2,
-      highM2: cell.highM2,
-    };
+    return parseValuation(await response.json());
+  }
+}
+
+/** The API answers HTTP 400 with `{"chyba": "..."}` for invalid input; that text is safe to show. */
+async function clientErrorDetail(response: Response): Promise<string | undefined> {
+  if (response.status !== 400) return undefined;
+  try {
+    const body = (await response.json()) as { chyba?: unknown };
+    return typeof body.chyba === "string" ? body.chyba.slice(0, 300) : undefined;
+  } catch {
+    return undefined;
   }
 }
 
