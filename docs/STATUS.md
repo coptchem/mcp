@@ -44,8 +44,11 @@ and used from the web and the phone. Locally: stdio against fixtures.
 - Example (fixtures): Praha 2 flat 2+kk 54 m2: 9 920 000 CZK, range 8.47 to 11.43 million,
   reliability 90/100, 860 comparables within 3 km. Úpice family house 120 m2: 3 050 000 CZK, range
   2.35 to 4.09 million, 32 comparables (the old cell gave 2.06 to 3.19 million from 82 mixed rows).
-- Open: deploy on the server after Jan sets `FLATTER_API_KEY` and the new base URL in `/opt/mcp/.env`;
-  then verify through the connector. Open item "house subtype cell" closed by this change.
+- Deployed 2026-12-15 16:24 UTC on the server (`git pull`, `docker compose up -d --build`, healthy, no
+  fixture fallback). Verified through the claude.ai connector: Úpice house 120 m2 now returns the
+  engine result (42 comparables within 3 km, 2 990 000 CZK, range 2.08 to 3.80 million, reliability
+  56). Backend side the key lives in the `valuation_api_key` table (hash, limit 60/min, bound to this
+  server's IP). Open item "house subtype cell" closed by this change.
 
 ### 2026-12-11 (house caveat)
 
