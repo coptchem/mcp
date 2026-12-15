@@ -18,6 +18,13 @@ and used from the web and the phone. Locally: stdio against fixtures.
 
 ## Changelog
 
+### 2026-12-15 (push)
+
+- Commit `eb1f8ee` (valuation API) pushed to `main`; `.env.example` follows with the renamed
+  `FLATTER_API_KEY` and the `…/api/v1` base URL. Not deployed: the container on the server still runs
+  `ea1cefc` against `flatter-v2` until the backend fix is finished and `/opt/mcp/.env` carries the new
+  key and base URL. Then: `git pull --ff-only && docker compose up -d --build`, verify via connector.
+
 ### 2026-12-12 (valuation API)
 
 - Data source switched from the frontend's `GET /api/catalog/price-context` (one `price_map_agg`
